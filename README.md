@@ -4,7 +4,7 @@
 
 At the end of 2026 there were 152 open requests, 69 more than a year earlier. The team closed more work than the year before, but requests came in faster.
 
-[**See the Live Report**](https://app.powerbi.com/view?r=eyJrIjoiNzM2Mzc2MTctYWY5OC00ODY0LWI5ZTEtZjcwYjQ3NDEwMDVkIiwidCI6IjBiNTNiZjNhLTcyMTAtNDdlOC1iZGRhLWZhMWNhYmRiNTNlYSJ9) in your browser. No sign-in is needed.
+[**See the Live Report**](https://jayveemarcelo.com/work/contract-pipeline) on my site, along with how I built it.
 
 ![The Workload Overview page. 152 requests were open at the end of 2026, 69 more than a year earlier. 938 arrived and 816 were completed.](images/overview.webp)
 
