@@ -6,6 +6,8 @@ At the end of 2026 there were 152 open requests, 69 more than a year earlier. Th
 
 [**See the Live Report**](https://app.powerbi.com/view?r=eyJrIjoiNzM2Mzc2MTctYWY5OC00ODY0LWI5ZTEtZjcwYjQ3NDEwMDVkIiwidCI6IjBiNTNiZjNhLTcyMTAtNDdlOC1iZGRhLWZhMWNhYmRiNTNlYSJ9) in your browser. No sign-in is needed.
 
+![The Workload Overview page. 152 requests were open at the end of 2026, 69 more than a year earlier. 938 arrived and 816 were completed.](images/overview.webp)
+
 The data is generated. No real company, supplier, or person is behind the numbers.
 
 ## What the Report Shows
@@ -13,6 +15,8 @@ The data is generated. No real company, supplier, or person is behind the number
 - **More came in than went out.** 938 requests arrived in 2026 and 816 were completed. Another 52 were canceled.
 - **Security reviews take a bigger share of the time.** They rose 6 points to 15%, while time with suppliers fell 4 points to 36%.
 - **Fewer were signed by the date the business needed.** 59%, down 13 points.
+
+![The Time by Step page. Security and Privacy slowed the most, from 7 to 12 days for a typical request.](images/time-by-step.webp)
 
 ## What's Here
 
