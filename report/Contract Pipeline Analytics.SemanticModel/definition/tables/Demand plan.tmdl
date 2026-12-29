@@ -1,0 +1,22 @@
+/// Values for the change in new requests slider.
+table 'Demand plan'
+
+	column 'Change in demand'
+		dataType: int64
+		formatString: 0"%"
+		summarizeBy: none
+		sourceColumn: Change in demand
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 0
+				}
+
+	partition 'Demand plan' = m
+		mode: import
+		source =
+				let
+				    Source = Table.FromList(List.Numbers(-30, 61), Splitter.SplitByNothing(), {"Change in demand"}),
+				    Typed = Table.TransformColumnTypes(Source, {{"Change in demand", Int64.Type}})
+				in
+				    Typed

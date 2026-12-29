@@ -1,0 +1,137 @@
+{
+ "backlog": [
+  {
+   "year": 2025,
+   "open_requests": 83,
+   "received": 794,
+   "completed": 755,
+   "canceled": 38,
+   "open_value": 34114500.0
+  },
+  {
+   "year": 2026,
+   "open_requests": 152,
+   "received": 938,
+   "completed": 816,
+   "canceled": 52,
+   "open_value": 51811500.0
+  }
+ ],
+ "time_by_step": [
+  {
+   "year": 2025,
+   "waiting_on": "Suppliers",
+   "days": 15152,
+   "share_of_time": 0.3986
+  },
+  {
+   "year": 2025,
+   "waiting_on": "Business Owner",
+   "days": 7543,
+   "share_of_time": 0.1985
+  },
+  {
+   "year": 2025,
+   "waiting_on": "Legal",
+   "days": 6344,
+   "share_of_time": 0.1669
+  },
+  {
+   "year": 2025,
+   "waiting_on": "Security",
+   "days": 3363,
+   "share_of_time": 0.0885
+  },
+  {
+   "year": 2025,
+   "waiting_on": "Leadership",
+   "days": 3263,
+   "share_of_time": 0.0858
+  },
+  {
+   "year": 2025,
+   "waiting_on": "Contract Manager",
+   "days": 2344,
+   "share_of_time": 0.0617
+  },
+  {
+   "year": 2026,
+   "waiting_on": "Suppliers",
+   "days": 16908,
+   "share_of_time": 0.3622
+  },
+  {
+   "year": 2026,
+   "waiting_on": "Business Owner",
+   "days": 9046,
+   "share_of_time": 0.1938
+  },
+  {
+   "year": 2026,
+   "waiting_on": "Legal",
+   "days": 7407,
+   "share_of_time": 0.1587
+  },
+  {
+   "year": 2026,
+   "waiting_on": "Security",
+   "days": 6956,
+   "share_of_time": 0.149
+  },
+  {
+   "year": 2026,
+   "waiting_on": "Leadership",
+   "days": 3563,
+   "share_of_time": 0.0763
+  },
+  {
+   "year": 2026,
+   "waiting_on": "Contract Manager",
+   "days": 2803,
+   "share_of_time": 0.06
+  }
+ ],
+ "time_to_sign": [
+  {
+   "year": 2025,
+   "median_days_to_sign": 40.0,
+   "signed_by_needed_date": 0.7252,
+   "no_needed_by_date": 20,
+   "value_signed": 199935500.0
+  },
+  {
+   "year": 2026,
+   "median_days_to_sign": 44.0,
+   "signed_by_needed_date": 0.5938,
+   "no_needed_by_date": 16,
+   "value_signed": 223912500.0
+  }
+ ],
+ "checks": [
+  [
+   "Backlog a year earlier, plus received, minus completed and canceled, equals the backlog now",
+   152,
+   152.0
+  ],
+  [
+   "Step days on completed requests equal their days to sign",
+   88737.0,
+   88737.0
+  ],
+  [
+   "Every open, assigned request has one step in progress",
+   147.0,
+   147.0
+  ],
+  [
+   "Shares of 2026 step time add up to 1",
+   1,
+   1.0
+  ],
+  [
+   "Request count before and after joining the details",
+   2043.0,
+   2043.0
+  ]
+ ]
+}

@@ -1,0 +1,28 @@
+/// Groups for how long a request has been open.
+table 'Age group'
+
+	column 'Age group'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Age group
+		sortByColumn: 'From day'
+
+	column 'From day'
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: From day
+
+	column 'To day'
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: To day
+
+	partition 'Age group' = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [#"Age group" = text, #"From day" = Int64.Type, #"To day" = Int64.Type], {{"0 to 30 Days", 0, 30}, {"31 to 60 Days", 31, 60}, {"61 to 90 Days", 61, 90}, {"Over 90 Days", 91, 9999}})
+				in
+				    Source

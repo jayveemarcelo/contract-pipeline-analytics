@@ -1,0 +1,13 @@
+Signed by needed date =
+VAR _S = [Period start]
+VAR _E = [Period end]
+RETURN
+    CALCULATE (
+        DIVIDE (
+            COUNTROWS ( FILTER ( Request, NOT ISBLANK ( RELATED ( 'Request details'[Needed by] ) ) && Request[Closed date] <= RELATED ( 'Request details'[Needed by] ) ) ),
+            COUNTROWS ( FILTER ( Request, NOT ISBLANK ( RELATED ( 'Request details'[Needed by] ) ) ) )
+        ),
+        REMOVEFILTERS ( 'Calendar' ),
+        KEEPFILTERS ( Request[Closed date] >= _S && Request[Closed date] <= _E ),
+        KEEPFILTERS ( 'Request details'[Status] = "Completed" )
+    )

@@ -1,0 +1,44 @@
+relationship 65e36981-7932-21ac-dcb2-e3e7ad55f2e6
+	fromColumn: Request.'Received date'
+	toColumn: Calendar.Date
+
+relationship 89bc233a-7cc9-0c5d-d9ce-5b9d4e66a25b
+	fromColumn: Request.RequestKey
+	toColumn: 'Request details'.RequestKey
+
+relationship 82a333c7-8d8c-5b56-b760-b0b80537aa32
+	fromColumn: Request.ManagerKey
+	toColumn: 'Contract manager'.ManagerKey
+
+relationship 58489a64-5d7e-0f1a-a95c-e35bda689ff5
+	fromColumn: Step.RequestKey
+	toColumn: 'Request details'.RequestKey
+
+relationship 89102ced-bf3e-0151-432b-f6e01626273c
+	fromColumn: Step.ManagerKey
+	toColumn: 'Contract manager'.ManagerKey
+
+relationship 42b45a3f-ec29-dd17-c88c-37ab0741f8e3
+	fromColumn: RFP.RequestKey
+	toColumn: 'Request details'.RequestKey
+
+relationship 2082c7af-92f1-8da8-2abb-d756df049b76
+	fromColumn: RFP.ManagerKey
+	toColumn: 'Contract manager'.ManagerKey
+
+relationship 0a6f7d9f-e564-a4f9-873c-0f928cecfdbf
+	fromColumn: Comment.RequestKey
+	toColumn: 'Request details'.RequestKey
+
+relationship bf761805-e25f-a244-a2ce-e56165761fdf
+	fromColumn: Comment.ManagerKey
+	toColumn: 'Contract manager'.ManagerKey
+
+relationship 44c198a8-36bd-1ca0-eaeb-178f09778b9f
+	fromColumn: Step.StepKey
+	toColumn: 'Step list'.StepKey
+
+relationship 92aeb238-d9e7-8856-7c7a-57e68c1d7d02
+	crossFilteringBehavior: bothDirections
+	fromColumn: 'View as'.ManagerKey
+	toColumn: 'Contract manager'.ManagerKey

@@ -1,0 +1,1416 @@
+/// All calculations in one place.
+table 'Key measures'
+
+	/// Last day covered by the records. Ages count to this day.
+	measure 'Data date' = ```
+			CALCULATE ( MAX ( 'Refresh'[Data through] ), ALL ( 'Refresh' ) )
+			```
+		formatString: mmm d, yyyy
+		displayFolder: Dates
+
+	/// First day of the selected period.
+	measure 'Period start' = ```
+			MIN ( 'Calendar'[Date] )
+			```
+		formatString: mmm d, yyyy
+		displayFolder: Dates
+
+	/// Last day of the selected period, never later than the data date.
+	measure 'Period end' = ```
+			MIN ( MAX ( 'Calendar'[Date] ), [Data date] )
+			```
+		formatString: mmm d, yyyy
+		displayFolder: Dates
+
+	/// Requests received but not yet completed or canceled at the end of the period.
+	measure 'Open' = ```
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( Request ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Received date] <= _E ),
+			        KEEPFILTERS ( ISBLANK ( Request[Closed date] ) || Request[Closed date] > _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Open requests with no contract manager yet at the end of the period.
+	measure 'Not assigned' = ```
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( Request ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Received date] <= _E ),
+			        KEEPFILTERS ( ISBLANK ( Request[Closed date] ) || Request[Closed date] > _E ),
+			        KEEPFILTERS ( ISBLANK ( Request[Assigned date] ) || Request[Assigned date] > _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Not assigned, with zero shown when there are none.
+	measure 'Not assigned shown' = ```
+			[Not assigned] + 0
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Average days since open requests were received.
+	measure 'Average age' = ```
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        AVERAGEX ( Request, DATEDIFF ( Request[Received date], _E, DAY ) ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Received date] <= _E ),
+			        KEEPFILTERS ( ISBLANK ( Request[Closed date] ) || Request[Closed date] > _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Open requests received more than 90 days ago.
+	measure 'Open over 90 days' = ```
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( Request ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Received date] <= _E ),
+			        KEEPFILTERS ( ISBLANK ( Request[Closed date] ) || Request[Closed date] > _E ),
+			        KEEPFILTERS ( Request[Received date] < _E - 90 )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Open over 90 days, with zero shown when there are none.
+	measure 'Over 90 days shown' = ```
+			[Open over 90 days] + 0
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Share of open requests received more than 90 days ago.
+	measure 'Over 90 days %' = ```
+			DIVIDE ( [Open over 90 days], [Open] )
+			```
+		formatString: 0%
+		displayFolder: Open work
+
+	/// Open requests whose needed-by date has passed.
+	measure 'Past needed date' = ```
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( Request ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Received date] <= _E ),
+			        KEEPFILTERS ( ISBLANK ( Request[Closed date] ) || Request[Closed date] > _E ),
+			        KEEPFILTERS ( NOT ISBLANK ( 'Request details'[Needed by] ) && 'Request details'[Needed by] < _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Past needed date, with zero shown when there are none.
+	measure 'Past needed date shown' = ```
+			[Past needed date] + 0
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Contract value of open requests. Requests with no value on file add nothing.
+	measure 'Open value' = ```
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        SUM ( Request[Contract value] ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Received date] <= _E ),
+			        KEEPFILTERS ( ISBLANK ( Request[Closed date] ) || Request[Closed date] > _E )
+			    )
+			```
+		formatString: \$#,0
+		displayFolder: Open work
+
+	/// Days since the request was received.
+	measure 'Days open' = ```
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        MAXX ( Request, DATEDIFF ( Request[Received date], _E, DAY ) ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Received date] <= _E ),
+			        KEEPFILTERS ( ISBLANK ( Request[Closed date] ) || Request[Closed date] > _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Days past the needed-by date. A minus sign means there is time left.
+	measure 'Days late' = ```
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        MAXX ( FILTER ( Request, NOT ISBLANK ( RELATED ( 'Request details'[Needed by] ) ) ), DATEDIFF ( RELATED ( 'Request details'[Needed by] ), _E, DAY ) ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Received date] <= _E ),
+			        KEEPFILTERS ( ISBLANK ( Request[Closed date] ) || Request[Closed date] > _E )
+			    )
+			```
+		formatString: +#,0;-#,0;0
+		displayFolder: Open work
+
+	/// Open requests in the selected age groups.
+	measure 'Open by age' = ```
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS (
+			            FILTER (
+			                Request,
+			                VAR _Age = DATEDIFF ( Request[Received date], _E, DAY )
+			                RETURN
+			                    NOT ISEMPTY ( FILTER ( 'Age group', _Age >= 'Age group'[From day] && _Age <= 'Age group'[To day] ) )
+			            )
+			        ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Received date] <= _E ),
+			        KEEPFILTERS ( ISBLANK ( Request[Closed date] ) || Request[Closed date] > _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Requests received in the period.
+	measure 'Received' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( Request ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Received date] >= _S && Request[Received date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Flow
+
+	/// Requests signed in the period.
+	measure 'Completed' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( Request ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Closed date] >= _S && Request[Closed date] <= _E ),
+			        KEEPFILTERS ( 'Request details'[Status] = "Completed" )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Flow
+
+	/// Requests canceled in the period.
+	measure 'Canceled' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( Request ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Closed date] >= _S && Request[Closed date] <= _E ),
+			        KEEPFILTERS ( 'Request details'[Status] = "Canceled" )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Flow
+
+	/// Received minus everything closed. A plus sign means the backlog grew.
+	measure 'Net change' = ```
+			[Received] - [Completed] - [Canceled]
+			```
+		formatString: +#,0;-#,0;0
+		displayFolder: Flow
+
+	/// Middle value of days from assignment to signature, for requests signed in the period.
+	measure 'Median days to sign' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        MEDIAN ( Request[Cycle days] ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Closed date] >= _S && Request[Closed date] <= _E ),
+			        KEEPFILTERS ( 'Request details'[Status] = "Completed" )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Flow
+
+	/// Average days from assignment to signature.
+	measure 'Average days to sign' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        AVERAGE ( Request[Cycle days] ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Closed date] >= _S && Request[Closed date] <= _E ),
+			        KEEPFILTERS ( 'Request details'[Status] = "Completed" )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Flow
+
+	/// Nine in ten requests were signed within this many days.
+	measure 'Nine in ten signed within' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        PERCENTILEX.INC ( Request, Request[Cycle days], 0.9 ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Closed date] >= _S && Request[Closed date] <= _E ),
+			        KEEPFILTERS ( 'Request details'[Status] = "Completed" )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Flow
+
+	/// Contract value of requests signed in the period.
+	measure 'Value signed' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        SUM ( Request[Contract value] ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Closed date] >= _S && Request[Closed date] <= _E ),
+			        KEEPFILTERS ( 'Request details'[Status] = "Completed" )
+			    )
+			```
+		formatString: \$#,0
+		displayFolder: Flow
+
+	/// Share signed on or before the date the business needed it. Requests with no date are left out.
+	measure 'Signed by needed date' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        DIVIDE (
+			            COUNTROWS ( FILTER ( Request, NOT ISBLANK ( RELATED ( 'Request details'[Needed by] ) ) && Request[Closed date] <= RELATED ( 'Request details'[Needed by] ) ) ),
+			            COUNTROWS ( FILTER ( Request, NOT ISBLANK ( RELATED ( 'Request details'[Needed by] ) ) ) )
+			        ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Request[Closed date] >= _S && Request[Closed date] <= _E ),
+			        KEEPFILTERS ( 'Request details'[Status] = "Completed" )
+			    )
+			```
+		formatString: 0%
+		displayFolder: Flow
+
+	/// Received for the same dates one year earlier.
+	measure 'Received last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Received], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Flow
+
+	/// Completed for the same dates one year earlier.
+	measure 'Completed last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Completed], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Flow
+
+	/// Median days to sign for the same dates one year earlier.
+	measure 'Median days to sign last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Median days to sign], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Flow
+
+	/// Nine in ten signed within for the same dates one year earlier.
+	measure 'Nine in ten signed within last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Nine in ten signed within], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Flow
+
+	/// Signed by needed date for the same dates one year earlier.
+	measure 'Signed by needed date last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Signed by needed date], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: 0%
+		displayFolder: Flow
+
+	/// Open for the same dates one year earlier.
+	measure 'Open last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Open], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Open work
+
+	/// Open requests that have a contract manager today.
+	measure 'Assigned open' = ```
+			CALCULATE ( [Open], KEEPFILTERS ( 'Contract manager'[ManagerKey] > 0 ) )
+			```
+		formatString: #,0
+		displayFolder: Team
+
+	/// Open requests per contract manager across the whole team, whoever is viewing.
+	measure 'Team average open' = ```
+			VAR _People = CALCULATE ( COUNTROWS ( 'Contract manager' ), REMOVEFILTERS ( 'Contract manager' ), REMOVEFILTERS ( 'View as' ), 'Contract manager'[ManagerKey] > 0 )
+			RETURN
+			    DIVIDE ( CALCULATE ( [Assigned open], REMOVEFILTERS ( 'Contract manager' ), REMOVEFILTERS ( 'View as' ) ), _People )
+			```
+		formatString: #,0.0
+		displayFolder: Team
+
+	/// False when sign-in rules hide the rest of the team, so a comparison would mean nothing.
+	measure 'Team visible' = ```
+			COUNTROWS ( ALL ( 'Contract manager' ) ) > 2
+			```
+		displayFolder: Team
+
+	/// Open requests above or below the team average.
+	measure 'Against team average' = ```
+			IF ( [Team visible] && NOT ISBLANK ( [Assigned open] ) && HASONEVALUE ( 'Contract manager'[Contract manager] ), [Assigned open] - [Team average open] )
+			```
+		formatString: +#,0.0;-#,0.0;0.0
+		displayFolder: Team
+
+	/// Requests signed in the period for each contract manager in view.
+	measure 'Completed per manager' = ```
+			DIVIDE ( CALCULATE ( [Completed], KEEPFILTERS ( 'Contract manager'[ManagerKey] > 0 ) ), CALCULATE ( COUNTROWS ( 'Contract manager' ), KEEPFILTERS ( 'Contract manager'[ManagerKey] > 0 ) ) )
+			```
+		formatString: #,0
+		displayFolder: Team
+
+	/// Most open requests held by one contract manager.
+	measure 'Largest workload' = ```
+			MAXX ( VALUES ( 'Contract manager'[Contract manager] ), [Assigned open] )
+			```
+		formatString: #,0
+		displayFolder: Team
+
+	/// Marks anyone holding at least a quarter more than the team average.
+	measure 'Load color' = ```
+			IF ( [Assigned open] >= 1.25 * [Team average open], "#A2321F", "#36798F" )
+			```
+		displayFolder: Team
+
+	/// Marks requests past their needed-by date.
+	measure 'Late color' = ```
+			IF ( [Days late] > 0, "#A2321F", "#17212D" )
+			```
+		displayFolder: Open work
+
+	/// Middle value of days spent in a step, for steps finished in the period.
+	measure 'Median days in step' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        MEDIAN ( Step[Days] ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Step[Finished] >= _S && Step[Finished] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Steps
+
+	/// Median days in step for the same dates one year earlier.
+	measure 'Median days in step last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Median days in step], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Steps
+
+	/// Total days in steps finished in the period.
+	measure 'Days spent' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        SUM ( Step[Days] ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( Step[Finished] >= _S && Step[Finished] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Steps
+
+	/// Share of all step days in the period.
+	measure 'Share of time' = ```
+			DIVIDE ( [Days spent], CALCULATE ( [Days spent], REMOVEFILTERS ( 'Step list' ) ) )
+			```
+		formatString: 0%
+		displayFolder: Steps
+
+	/// Share of time for the same dates one year earlier.
+	measure 'Share of time last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Share of time], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: 0%
+		displayFolder: Steps
+
+	/// Share of step days spent waiting on suppliers.
+	measure 'Time with suppliers' = ```
+			CALCULATE ( [Share of time], 'Step list'[Waiting on] = "Suppliers" )
+			```
+		formatString: 0%
+		displayFolder: Steps
+
+	/// Time with suppliers for the same dates one year earlier.
+	measure 'Time with suppliers last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Time with suppliers], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: 0%
+		displayFolder: Steps
+
+	/// Share of step days spent waiting on security.
+	measure 'Time with security' = ```
+			CALCULATE ( [Share of time], 'Step list'[Waiting on] = "Security" )
+			```
+		formatString: 0%
+		displayFolder: Steps
+
+	/// Time with security for the same dates one year earlier.
+	measure 'Time with security last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Time with security], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: 0%
+		displayFolder: Steps
+
+	/// Open requests sitting in the step today.
+	measure 'Waiting now' = ```
+			VAR _E = [Data date]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( Step ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( ISBLANK ( Step[Finished] ) ),
+			        KEEPFILTERS ( 'Request details'[Status] = "Open" )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Steps
+
+	/// Average days open requests have been in their current step.
+	measure 'Average days waiting' = ```
+			VAR _E = [Data date]
+			RETURN
+			    CALCULATE (
+			        AVERAGEX ( Step, DATEDIFF ( Step[Started], _E, DAY ) ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( ISBLANK ( Step[Finished] ) ),
+			        KEEPFILTERS ( 'Request details'[Status] = "Open" )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Steps
+
+	/// Open requests in the same step for more than 30 days.
+	measure 'Waiting over 30 days' = ```
+			VAR _E = [Data date]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( Step ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( ISBLANK ( Step[Finished] ) ),
+			        KEEPFILTERS ( 'Request details'[Status] = "Open" ),
+			        KEEPFILTERS ( Step[Started] < _E - 30 )
+			    )
+			```
+		formatString: #,0
+		displayFolder: Steps
+
+	/// Waiting over 30 days, with zero shown when there are none.
+	measure 'Waiting over 30 days shown' = ```
+			[Waiting over 30 days] + 0
+			```
+		formatString: #,0
+		displayFolder: Steps
+
+	/// Median days in step for the selected step, or Security and Privacy when none is selected.
+	measure 'Step trend' = ```
+			IF (
+			    ISFILTERED ( 'Step list'[Step] ),
+			    [Median days in step],
+			    CALCULATE ( [Median days in step], 'Step list'[Step] = "Security and Privacy" )
+			)
+			```
+		formatString: #,0
+		displayFolder: Steps
+
+	/// Median days in step last year for the selected step, or Security and Privacy when none is selected.
+	measure 'Step trend last year' = ```
+			IF (
+			    ISFILTERED ( 'Step list'[Step] ),
+			    [Median days in step last year],
+			    CALCULATE ( [Median days in step last year], 'Step list'[Step] = "Security and Privacy" )
+			)
+			```
+		formatString: #,0
+		displayFolder: Steps
+
+	/// RFPs without an award yet, as of the data date.
+	measure 'RFPs in progress' = ```
+			CALCULATE ( COUNTROWS ( RFP ), REMOVEFILTERS ( 'Calendar' ), KEEPFILTERS ( RFP[Stage order] <= 3 ) )
+			```
+		formatString: #,0
+		displayFolder: RFPs
+
+	/// RFPs in progress, with zero shown when there are none.
+	measure 'RFPs in progress shown' = ```
+			[RFPs in progress] + 0
+			```
+		formatString: #,0
+		displayFolder: RFPs
+
+	/// RFPs awarded in the period.
+	measure 'RFPs awarded' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( RFP ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( RFP[Award date] >= _S && RFP[Award date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: RFPs
+
+	/// RFPs awarded for the same dates one year earlier.
+	measure 'RFPs awarded last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [RFPs awarded], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: RFPs
+
+	/// Average bids on RFPs whose bidding closed in the period.
+	measure 'Bids per RFP' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        AVERAGE ( RFP[Bids received] ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( RFP[Bids due] >= _S && RFP[Bids due] <= _E ),
+			        KEEPFILTERS ( RFP[Bidding closed] = 1 )
+			    )
+			```
+		formatString: #,0.0
+		displayFolder: RFPs
+
+	/// Bids per RFP for the same dates one year earlier.
+	measure 'Bids per RFP last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Bids per RFP], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: #,0.0
+		displayFolder: RFPs
+
+	/// Bids received as a share of suppliers invited.
+	measure 'Response rate' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        DIVIDE ( SUM ( RFP[Bids received] ), SUM ( RFP[Suppliers invited] ) ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( RFP[Bids due] >= _S && RFP[Bids due] <= _E ),
+			        KEEPFILTERS ( RFP[Bidding closed] = 1 )
+			    )
+			```
+		formatString: 0%
+		displayFolder: RFPs
+
+	/// Response rate for the same dates one year earlier.
+	measure 'Response rate last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Response rate], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: 0%
+		displayFolder: RFPs
+
+	/// RFPs that closed with fewer than three bids.
+	measure 'RFPs under three bids' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        COUNTROWS ( RFP ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( RFP[Bids due] >= _S && RFP[Bids due] <= _E ),
+			        KEEPFILTERS ( RFP[Bidding closed] = 1 ),
+			        KEEPFILTERS ( RFP[Bids received] < 3 )
+			    )
+			```
+		formatString: #,0
+		displayFolder: RFPs
+
+	/// Middle value of days from request to award.
+	measure 'Median days to award' = ```
+			VAR _S = [Period start]
+			VAR _E = [Period end]
+			RETURN
+			    CALCULATE (
+			        MEDIANX ( RFP, DATEDIFF ( RFP[Received date], RFP[Award date], DAY ) ),
+			        REMOVEFILTERS ( 'Calendar' ),
+			        KEEPFILTERS ( RFP[Award date] >= _S && RFP[Award date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: RFPs
+
+	/// Median days to award for the same dates one year earlier.
+	measure 'Median days to award last year' = ```
+			VAR _S = EDATE ( [Period start], -12 )
+			VAR _E = EDATE ( [Period end], -12 )
+			RETURN
+			    IF (
+			        _S >= DATE ( 2025, 1, 1 ),
+			        CALCULATE ( [Median days to award], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E )
+			    )
+			```
+		formatString: #,0
+		displayFolder: RFPs
+
+	/// Suppliers invited to RFPs still in progress.
+	measure 'Invited' = ```
+			CALCULATE ( SUM ( RFP[Suppliers invited] ), REMOVEFILTERS ( 'Calendar' ), KEEPFILTERS ( RFP[Stage order] <= 3 ) )
+			```
+		formatString: #,0
+		displayFolder: RFPs
+
+	/// Bids received on RFPs still in progress.
+	measure 'Bids so far' = ```
+			CALCULATE ( SUM ( RFP[Bids received] ), REMOVEFILTERS ( 'Calendar' ), KEEPFILTERS ( RFP[Stage order] <= 3 ) )
+			```
+		formatString: #,0
+		displayFolder: RFPs
+
+	/// Days since the RFP was requested.
+	measure 'RFP days open' = ```
+			CALCULATE ( MAXX ( RFP, DATEDIFF ( RFP[Received date], [Data date], DAY ) ), REMOVEFILTERS ( 'Calendar' ), KEEPFILTERS ( RFP[Stage order] <= 3 ) )
+			```
+		formatString: #,0
+		displayFolder: RFPs
+
+	/// Average requests received a month over the last six full months.
+	measure 'Received per month' = ```
+			VAR _E = EOMONTH ( [Data date], -1 )
+			VAR _S = EOMONTH ( _E, -6 ) + 1
+			RETURN
+			    CALCULATE ( [Received], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E ) / 6
+			```
+		formatString: #,0
+		displayFolder: Outlook
+
+	/// Average requests completed or canceled a month over the last six full months.
+	measure 'Closed per month' = ```
+			VAR _E = EOMONTH ( [Data date], -1 )
+			VAR _S = EOMONTH ( _E, -6 ) + 1
+			RETURN
+			    CALCULATE ( ( [Completed] + [Canceled] ), REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _S && 'Calendar'[Date] <= _E ) / 6
+			```
+		formatString: #,0
+		displayFolder: Outlook
+
+	/// How much the backlog grows each month at the recent pace.
+	measure 'Monthly gap' = ```
+			[Received per month] - [Closed per month]
+			```
+		formatString: +#,0.0;-#,0.0;0.0
+		displayFolder: Outlook
+
+	/// Projected open requests if nothing changes.
+	measure 'At the current pace' = ```
+			MAX ( 0, CALCULATE ( [Open], REMOVEFILTERS ( 'Calendar' ) ) + MAX ( 'Outlook'[Months ahead] ) * [Monthly gap] )
+			```
+		formatString: #,0
+		displayFolder: Outlook
+
+	/// Monthly backlog change with the slider values.
+	measure 'New gap' = ```
+			[Received per month] * ( 1 + SELECTEDVALUE ( 'Demand plan'[Change in demand], 0 ) / 100 ) - [Closed per month] - SELECTEDVALUE ( 'Extra plan'[Extra closed], 0 )
+			```
+		formatString: +#,0.0;-#,0.0;0.0
+		displayFolder: Outlook
+
+	/// Projected open requests with the slider values.
+	measure 'With your changes' = ```
+			MAX ( 0, CALCULATE ( [Open], REMOVEFILTERS ( 'Calendar' ) ) + MAX ( 'Outlook'[Months ahead] ) * [New gap] )
+			```
+		formatString: #,0
+		displayFolder: Outlook
+
+	/// Requests with no category on file.
+	measure 'No category' = ```
+			CALCULATE ( COUNTROWS ( Request ), REMOVEFILTERS ( 'Calendar' ), KEEPFILTERS ( 'Request details'[Category] = "Not Categorized" ) ) + 0
+			```
+		formatString: #,0
+		displayFolder: Data checks
+
+	/// Requests with no contract value on file.
+	measure 'No contract value' = ```
+			CALCULATE ( COUNTROWS ( Request ), REMOVEFILTERS ( 'Calendar' ), KEEPFILTERS ( ISBLANK ( Request[Contract value] ) ) ) + 0
+			```
+		formatString: #,0
+		displayFolder: Data checks
+
+	/// Requests with no needed-by date on file.
+	measure 'No needed-by date' = ```
+			CALCULATE ( COUNTROWS ( Request ), REMOVEFILTERS ( 'Calendar' ), KEEPFILTERS ( ISBLANK ( 'Request details'[Needed by] ) ) ) + 0
+			```
+		formatString: #,0
+		displayFolder: Data checks
+
+	/// Every request in the records.
+	measure 'All requests' = ```
+			CALCULATE ( COUNTROWS ( Request ), REMOVEFILTERS ( 'Calendar' ) )
+			```
+		formatString: #,0
+		displayFolder: Data checks
+
+	/// Days to sign added up two ways. Zero means the step records agree.
+	measure 'Step day difference' = ```
+			CALCULATE ( SUM ( Request[Cycle days] ), REMOVEFILTERS ( 'Calendar' ) ) - CALCULATE ( SUM ( Step[Days] ), REMOVEFILTERS ( 'Calendar' ), KEEPFILTERS ( 'Request details'[Status] = "Completed" ) )
+			```
+		formatString: #,0
+		displayFolder: Data checks
+
+	/// Open requests that aren't in exactly one step. Zero means none.
+	measure 'Open step difference' = ```
+			CALCULATE ( COUNTROWS ( FILTER ( Request, RELATED ( 'Request details'[Status] ) = "Open" ) ), REMOVEFILTERS ( 'Calendar' ) ) - [Waiting now]
+			```
+		formatString: #,0
+		displayFolder: Data checks
+
+	/// Open value in millions, as text for a card.
+	measure 'Open value in millions' = ```
+			FORMAT ( ( [Open value] + 0 ) / 1000000, "\$#,0.0" ) & "M"
+			```
+		displayFolder: Open work
+
+	/// Value signed in millions, as text for a card.
+	measure 'Value signed in millions' = ```
+			FORMAT ( ( [Value signed] + 0 ) / 1000000, "\$#,0.0" ) & "M"
+			```
+		displayFolder: Flow
+
+	/// Last day covered, as text.
+	measure 'Data through' = ```
+			FORMAT ( [Data date], "mmm d, yyyy" )
+			```
+		displayFolder: Dates
+
+	/// Date of the last refresh, Pacific time.
+	measure 'Last refresh' = ```
+			FORMAT ( MAX ( 'Refresh'[Refreshed at] ), "mmm d, yyyy" )
+			```
+		displayFolder: Dates
+
+	/// Last day covered, for the bottom of the filter pane.
+	measure 'Covered line' = ```
+			"Requests through " & [Data through]
+			```
+		displayFolder: Dates
+
+	/// Refresh date, for the bottom of the filter pane.
+	measure 'Refresh line' = ```
+			"Refreshed " & [Last refresh]
+			```
+		displayFolder: Dates
+
+	/// Note under the open card.
+	measure 'Open note' = ```
+			VAR _D = [Open] - [Open last year]
+			RETURN
+			    IF (
+			        ISBLANK ( [Open last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), ROUND ( _D, 0 ) = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( ROUND ( _D, 0 ) <> 0, FORMAT ( ABS ( _D ), "#,0" ) & " vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Note under the received card.
+	measure 'Received note' = ```
+			VAR _D = [Received] - [Received last year]
+			RETURN
+			    IF (
+			        ISBLANK ( [Received last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), ROUND ( _D, 0 ) = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( ROUND ( _D, 0 ) <> 0, FORMAT ( ABS ( _D ), "#,0" ) & " vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Note under the completed card.
+	measure 'Completed note' = ```
+			VAR _D = [Completed] - [Completed last year]
+			RETURN
+			    IF (
+			        ISBLANK ( [Completed last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), ROUND ( _D, 0 ) = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( ROUND ( _D, 0 ) <> 0, FORMAT ( ABS ( _D ), "#,0" ) & " vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Note under the median days to sign card.
+	measure 'Median note' = ```
+			VAR _D = [Median days to sign] - [Median days to sign last year]
+			RETURN
+			    IF (
+			        ISBLANK ( [Median days to sign last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), ROUND ( _D, 0 ) = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( ROUND ( _D, 0 ) <> 0, FORMAT ( ABS ( _D ), "#,0" ) & IF ( ROUND ( ABS ( _D ), 0 ) = 1, " day", " days" ) & " vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Note under the nine in ten signed within card.
+	measure 'Nine in ten note' = ```
+			VAR _D = [Nine in ten signed within] - [Nine in ten signed within last year]
+			RETURN
+			    IF (
+			        ISBLANK ( [Nine in ten signed within last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), ROUND ( _D, 0 ) = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( ROUND ( _D, 0 ) <> 0, FORMAT ( ABS ( _D ), "#,0" ) & IF ( ROUND ( ABS ( _D ), 0 ) = 1, " day", " days" ) & " vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Note under the signed by needed date card.
+	measure 'Needed date note' = ```
+			VAR _D = ROUND ( 100 * ( [Signed by needed date] - [Signed by needed date last year] ), 0 )
+			RETURN
+			    IF (
+			        ISBLANK ( [Signed by needed date last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), _D = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( _D <> 0, FORMAT ( ABS ( _D ), "0" ) & " points vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Note under the time with suppliers card.
+	measure 'Supplier time note' = ```
+			VAR _D = ROUND ( 100 * ( [Time with suppliers] - [Time with suppliers last year] ), 0 )
+			RETURN
+			    IF (
+			        ISBLANK ( [Time with suppliers last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), _D = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( _D <> 0, FORMAT ( ABS ( _D ), "0" ) & " points vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Note under the time with security card.
+	measure 'Security time note' = ```
+			VAR _D = ROUND ( 100 * ( [Time with security] - [Time with security last year] ), 0 )
+			RETURN
+			    IF (
+			        ISBLANK ( [Time with security last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), _D = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( _D <> 0, FORMAT ( ABS ( _D ), "0" ) & " points vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Note under the rfps awarded card.
+	measure 'Awarded note' = ```
+			VAR _D = [RFPs awarded] - [RFPs awarded last year]
+			RETURN
+			    IF (
+			        ISBLANK ( [RFPs awarded last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), ROUND ( _D, 0 ) = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( ROUND ( _D, 0 ) <> 0, FORMAT ( ABS ( _D ), "#,0" ) & " vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Note under the response rate card.
+	measure 'Response note' = ```
+			VAR _D = ROUND ( 100 * ( [Response rate] - [Response rate last year] ), 0 )
+			RETURN
+			    IF (
+			        ISBLANK ( [Response rate last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), _D = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( _D <> 0, FORMAT ( ABS ( _D ), "0" ) & " points vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Note under the median days to award card.
+	measure 'Award days note' = ```
+			VAR _D = [Median days to award] - [Median days to award last year]
+			RETURN
+			    IF (
+			        ISBLANK ( [Median days to award last year] ),
+			        "No earlier year to compare",
+			        SWITCH ( TRUE (), ROUND ( _D, 0 ) = 0, "Same as last year", _D > 0, "▲ ", "▼ " )
+			            & IF ( ROUND ( _D, 0 ) <> 0, FORMAT ( ABS ( _D ), "#,0" ) & IF ( ROUND ( ABS ( _D ), 0 ) = 1, " day", " days" ) & " vs last year" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Short note under a card.
+	measure 'Late note' = ```
+			FORMAT ( [Past needed date shown], "#,0" ) & " past the needed-by date"
+			```
+		displayFolder: Wording
+
+	/// Short note under a card.
+	measure 'Over 90 note' = ```
+			FORMAT ( [Over 90 days %] + 0, "0%" ) & " of open requests"
+			```
+		displayFolder: Wording
+
+	/// Short note under a card.
+	measure 'Bids note' = ```
+			FORMAT ( [RFPs under three bids]+0, "#,0" ) & " had fewer than three"
+			```
+		displayFolder: Wording
+
+	/// Short note under a card.
+	measure 'Average note' = ```
+			FORMAT ( [Average days to sign], "#,0" ) & " days on average"
+			```
+		displayFolder: Wording
+
+	/// Compares with the whole team.
+	measure 'Team note' = ```
+			IF ( [Team visible], "Team average is " & FORMAT ( [Team average open], "0.0" ), "Your open requests" )
+			```
+		displayFolder: Wording
+
+	/// Names the step in the trend chart.
+	measure 'Step trend note' = ```
+			IF ( ISFILTERED ( 'Step list'[Step] ), SELECTEDVALUE ( 'Step list'[Step], "Selected steps" ), "Security and Privacy" )
+			```
+		displayFolder: Wording
+
+	/// Date the open numbers describe.
+	measure 'As of note' = ```
+			"As of " & FORMAT ( [Period end], "mmm d, yyyy" )
+			```
+		displayFolder: Wording
+
+	/// Year the signed numbers cover.
+	measure 'Year note' = ```
+			"Signed in " & SELECTEDVALUE ( 'Calendar'[Year] )
+			```
+		displayFolder: Wording
+
+	/// Data date.
+	measure 'Now note' = ```
+			"As of " & [Data through]
+			```
+		displayFolder: Wording
+
+	/// Explains the monthly pace.
+	measure 'Six month note' = ```
+			"Average of the last six full months"
+			```
+		displayFolder: Wording
+
+	/// Direction of the backlog.
+	measure 'Gap note' = ```
+			IF ( [Monthly gap] >= 0, "The backlog is growing", "The backlog is shrinking" )
+			```
+		displayFolder: Wording
+
+	/// Explains the median.
+	measure 'Signed note' = ```
+			"Middle request, assignment to signature"
+			```
+		displayFolder: Wording
+
+	/// Whose work the page describes.
+	measure 'Viewer' = ```
+			SELECTEDVALUE ( 'Contract manager'[Contract manager], "The team" )
+			```
+		displayFolder: Wording
+
+	/// Sentence at the top of the overview.
+	measure 'Overview headline' = ```
+			VAR _D = [Net change]
+			RETURN
+			    IF (
+			        ISBLANK ( [Open] ),
+			        "Nothing is open for this selection.",
+			        [Viewer] & " has " & FORMAT ( [Open], "#,0" ) & " open requests. "
+			            & SWITCH ( TRUE (), _D > 0, "New work outpaced closed work by " & FORMAT ( _D, "#,0" ) & " in " & SELECTEDVALUE ( 'Calendar'[Year] ) & ".", _D < 0, "Closed work outpaced new work by " & FORMAT ( ABS ( _D ), "#,0" ) & " in " & SELECTEDVALUE ( 'Calendar'[Year] ) & ".", "New and closed work were even in " & SELECTEDVALUE ( 'Calendar'[Year] ) & "." )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Sentence at the top of the open requests page.
+	measure 'Open headline' = ```
+			IF (
+			    ISBLANK ( [Open] ),
+			    "Nothing is open for this selection.",
+			    SWITCH ( [Past needed date shown], 0, "No open request is past its needed-by date.", 1, "1 open request is past its needed-by date. Start there.", FORMAT ( [Past needed date], "#,0" ) & " open requests are past their needed-by date. Start with those." )
+			)
+			```
+		displayFolder: Wording
+
+	/// Sentence at the top of the team page.
+	measure 'Team headline' = ```
+			VAR _Who = [Viewer]
+			VAR _T = TOPN ( 1, ADDCOLUMNS ( VALUES ( 'Contract manager'[Contract manager] ), "@Open", [Assigned open] ), [@Open], DESC, 'Contract manager'[Contract manager], ASC )
+			VAR _Top = MAXX ( _T, 'Contract manager'[Contract manager] )
+			VAR _N = MAXX ( _T, [@Open] )
+			VAR _A = [Team average open]
+			VAR _Gap = ROUND ( _N - _A, 0 )
+			RETURN
+			    IF (
+			        ISBLANK ( _N ),
+			        "Nothing is assigned for this selection.",
+			        IF (
+			            _Who = "The team",
+			            _Top & " holds the most work, with " & FORMAT ( _N, "#,0" ) & " open requests against a team average of " & FORMAT ( _A, "0.0" ) & ".",
+			            _Top & " has " & FORMAT ( _N, "#,0" ) & " open requests" & IF ( NOT [Team visible], ".", ", " & SWITCH ( TRUE (), _Gap > 0, FORMAT ( _Gap, "#,0" ) & " above", _Gap < 0, FORMAT ( ABS ( _Gap ), "#,0" ) & " below", "right at" ) & " the team average." )
+			        )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Sentence at the top of the steps page.
+	measure 'Steps headline' = ```
+			VAR _T = ADDCOLUMNS ( VALUES ( 'Step list'[Step] ), "@Now", [Median days in step], "@Then", [Median days in step last year] )
+			VAR _W = TOPN ( 1, FILTER ( _T, NOT ISBLANK ( [@Then] ) && NOT ISBLANK ( [@Now] ) ), [@Now] - [@Then], DESC, 'Step list'[Step], ASC )
+			VAR _Name = MAXX ( _W, 'Step list'[Step] )
+			VAR _A = MAXX ( _W, [@Then] )
+			VAR _B = MAXX ( _W, [@Now] )
+			RETURN
+			    SWITCH (
+			        TRUE (),
+			        ISBLANK ( _Name ), "How long each step took in " & SELECTEDVALUE ( 'Calendar'[Year] ) & ".",
+			        _B > _A, _Name & " slowed the most, from " & FORMAT ( _A, "#,0" ) & " to " & FORMAT ( _B, "#,0" ) & " days for a typical request.",
+			        "No step got slower than last year."
+			    )
+			```
+		displayFolder: Wording
+
+	/// Sentence at the top of the RFP page.
+	measure 'RFP headline' = ```
+			VAR _O = CALCULATE ( [RFPs in progress shown], RFP[RFP stage] = "Out to Bid" )
+			RETURN
+			    FORMAT ( [RFPs in progress shown], "#,0" ) & IF ( [RFPs in progress shown] = 1, " RFP is", " RFPs are" ) & " in progress, " & IF ( _O + 0 = 0, "and none are out to bid.", FORMAT ( _O, "#,0" ) & " of them out to bid." )
+			```
+		displayFolder: Wording
+
+	/// Sentence at the top of the completed work page.
+	measure 'Completed headline' = ```
+			IF (
+			    ISBLANK ( [Completed] ),
+			    "Nothing was signed in this selection.",
+			    FORMAT ( [Completed], "#,0" ) & " requests were signed in " & SELECTEDVALUE ( 'Calendar'[Year] ) & ". Half took " & FORMAT ( [Median days to sign], "#,0" ) & " days or less."
+			)
+			```
+		displayFolder: Wording
+
+	/// Sentence at the top of the outlook page.
+	measure 'Outlook headline' = ```
+			VAR _G = ROUND ( [Monthly gap], 0 )
+			RETURN
+			    SWITCH (
+			        TRUE (),
+			        _G > 0, "At the current pace, the backlog grows by about " & FORMAT ( _G, "#,0" ) & IF ( _G = 1, " request", " requests" ) & " a month.",
+			        _G < 0, "At the current pace, the backlog shrinks by about " & FORMAT ( ABS ( _G ), "#,0" ) & IF ( _G = -1, " request", " requests" ) & " a month.",
+			        "At the current pace, the backlog stays about the same."
+			    )
+			```
+		displayFolder: Wording
+
+	/// Sentence under the sliders.
+	measure 'Plan headline' = ```
+			VAR _N = CALCULATE ( [Open], REMOVEFILTERS ( 'Calendar' ) )
+			VAR _L = CALCULATE ( [With your changes], 'Outlook'[Months ahead] = 12 )
+			RETURN
+			    "With these changes, " & FORMAT ( _N, "#,0" ) & " open requests today become " & FORMAT ( _L, "#,0" ) & " in 12 months."
+			```
+		displayFolder: Wording
+
+	/// Page title with the year.
+	measure 'Overview title' = ```
+			"Workload Overview - " & SELECTEDVALUE ( 'Calendar'[Year] )
+			```
+		displayFolder: Wording
+
+	/// Page title with the year.
+	measure 'Team title' = ```
+			"Team Workload - " & SELECTEDVALUE ( 'Calendar'[Year] )
+			```
+		displayFolder: Wording
+
+	/// Page title with the year.
+	measure 'Steps title' = ```
+			"Time by Step - " & SELECTEDVALUE ( 'Calendar'[Year] )
+			```
+		displayFolder: Wording
+
+	/// Page title with the year.
+	measure 'RFP title' = ```
+			"RFP Tracker - " & SELECTEDVALUE ( 'Calendar'[Year] )
+			```
+		displayFolder: Wording
+
+	/// Page title with the year.
+	measure 'Completed title' = ```
+			"Completed Work - " & SELECTEDVALUE ( 'Calendar'[Year] )
+			```
+		displayFolder: Wording
+
+	/// Title of the details page.
+	measure 'Detail title' = ```
+			VAR _T = SELECTEDVALUE ( 'Request details'[Title] )
+			RETURN
+			    IF ( ISBLANK ( _T ), "Request Details", SELECTEDVALUE ( 'Request details'[Request] ) & " - " & _T )
+			```
+		displayFolder: Wording
+
+	/// Status line on the details page.
+	measure 'Detail headline' = ```
+			VAR _S = SELECTEDVALUE ( 'Request details'[Status] )
+			VAR _M = SELECTEDVALUE ( 'Contract manager'[Contract manager] )
+			RETURN
+			    SWITCH (
+			        TRUE (),
+			        ISBLANK ( _S ), "Steps and comments for every request in the selection.",
+			        _S = "Open", "Open with " & _M & ", in " & SELECTEDVALUE ( 'Request details'[Current step] ) & ", waiting on " & LOWER ( SELECTEDVALUE ( 'Request details'[Waiting on] ) ) & ".",
+			        _S = "Not Assigned", "Not assigned to a contract manager yet.",
+			        _S & " with " & _M & " on " & FORMAT ( CALCULATE ( SELECTEDVALUE ( Request[Closed date] ), REMOVEFILTERS ( 'Calendar' ) ), "mmm d, yyyy" )
+			    )
+			```
+		displayFolder: Wording
+
+	/// Contract value on file.
+	measure 'Contract value' = ```
+			CALCULATE ( SUM ( Request[Contract value] ), REMOVEFILTERS ( 'Calendar' ) )
+			```
+		formatString: \$#,0
+		displayFolder: Details
+
+	/// Needed-by date for one request.
+	measure 'Needed by shown' = ```
+			IF ( COUNTROWS ( 'Request details' ) = 1, COALESCE ( FORMAT ( MAX ( 'Request details'[Needed by] ), "mmm d, yyyy" ), "Not on file" ), "Several" )
+			```
+		displayFolder: Wording
+
+	/// Current step for one request.
+	measure 'Current step shown' = ```
+			IF ( COUNTROWS ( 'Request details' ) = 1, MAX ( 'Request details'[Current step] ), "Several" )
+			```
+		displayFolder: Wording
+
+	/// Days from received to closed, or to the data date if still open.
+	measure 'Days so far' = ```
+			VAR _E = [Data date]
+			RETURN
+			    CALCULATE ( MAXX ( Request, DATEDIFF ( Request[Received date], COALESCE ( Request[Closed date], _E ), DAY ) ), REMOVEFILTERS ( 'Calendar' ) )
+			```
+		formatString: #,0
+		displayFolder: Details
+
+	/// Days spent in the step, counting to the data date if it isn't finished.
+	measure 'Days in this step' = ```
+			VAR _E = [Data date]
+			RETURN
+			    SUMX ( Step, IF ( ISBLANK ( Step[Finished] ), DATEDIFF ( Step[Started], _E, DAY ), Step[Days] ) )
+			```
+		formatString: #,0
+		displayFolder: Details
+
+	/// Top of the chart, set above the tallest column to leave room for its label.
+	measure 'Age chart top' = ```
+			1.25 * MAXX ( VALUES ( 'Age group'[Age group] ), [Open by age] )
+			```
+		formatString: #,0
+		displayFolder: Chart helpers
+
+	/// Top of the chart, set above the tallest column to leave room for its label.
+	measure 'Step chart top' = ```
+			1.25 * MAXX ( VALUES ( 'Step list'[Step] ), MAX ( [Median days in step], [Median days in step last year] ) )
+			```
+		formatString: #,0
+		displayFolder: Chart helpers
+
+	/// Top of the chart, set above the tallest column to leave room for its label.
+	measure 'Stage chart top' = ```
+			1.7 * MAXX ( VALUES ( RFP[RFP stage] ), [RFPs in progress] )
+			```
+		formatString: #,0
+		displayFolder: Chart helpers
+
+	/// Open requests in Kickoff today, as text.
+	measure 'Waiting in Kickoff' = ```
+			FORMAT ( CALCULATE ( [Waiting now], 'Step list'[Step] = "Kickoff" ) + 0, "#,0" )
+			```
+		displayFolder: Welcome
+
+	/// Open requests in Scope and Draft today, as text.
+	measure 'Waiting in Scope and Draft' = ```
+			FORMAT ( CALCULATE ( [Waiting now], 'Step list'[Step] = "Scope and Draft" ) + 0, "#,0" )
+			```
+		displayFolder: Welcome
+
+	/// Open requests in Out to Bid today, as text.
+	measure 'Waiting in Out to Bid' = ```
+			FORMAT ( CALCULATE ( [Waiting now], 'Step list'[Step] = "Out to Bid" ) + 0, "#,0" )
+			```
+		displayFolder: Welcome
+
+	/// Open requests in Bid Scoring today, as text.
+	measure 'Waiting in Bid Scoring' = ```
+			FORMAT ( CALCULATE ( [Waiting now], 'Step list'[Step] = "Bid Scoring" ) + 0, "#,0" )
+			```
+		displayFolder: Welcome
+
+	/// Open requests in Supplier Redlines today, as text.
+	measure 'Waiting in Supplier Redlines' = ```
+			FORMAT ( CALCULATE ( [Waiting now], 'Step list'[Step] = "Supplier Redlines" ) + 0, "#,0" )
+			```
+		displayFolder: Welcome
+
+	/// Open requests in Legal Review today, as text.
+	measure 'Waiting in Legal Review' = ```
+			FORMAT ( CALCULATE ( [Waiting now], 'Step list'[Step] = "Legal Review" ) + 0, "#,0" )
+			```
+		displayFolder: Welcome
+
+	/// Open requests in Security and Privacy today, as text.
+	measure 'Waiting in Security and Privacy' = ```
+			FORMAT ( CALCULATE ( [Waiting now], 'Step list'[Step] = "Security and Privacy" ) + 0, "#,0" )
+			```
+		displayFolder: Welcome
+
+	/// Open requests in Final Approval today, as text.
+	measure 'Waiting in Final Approval' = ```
+			FORMAT ( CALCULATE ( [Waiting now], 'Step list'[Step] = "Final Approval" ) + 0, "#,0" )
+			```
+		displayFolder: Welcome
+
+	/// Open requests in Signature today, as text.
+	measure 'Waiting in Signature' = ```
+			FORMAT ( CALCULATE ( [Waiting now], 'Step list'[Step] = "Signature" ) + 0, "#,0" )
+			```
+		displayFolder: Welcome
+
+	/// Sentence on the Welcome page.
+	measure 'Pipeline headline' = ```
+			FORMAT ( [Waiting now] + 0, "#,0" ) & " requests are on their way to signature. " & FORMAT ( [Past needed date shown], "#,0" ) & IF ( [Past needed date shown] = 1, " is", " are" ) & " past the date needed."
+			```
+		displayFolder: Welcome
+
+	column Blank
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: Blank
+
+	partition 'Key measures' = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [Blank = text], {{null}})
+				in
+				    Source

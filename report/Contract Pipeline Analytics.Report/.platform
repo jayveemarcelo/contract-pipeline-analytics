@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "Contract Pipeline Analytics"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "6a7e50e0-32c3-4c86-a552-342ada3c321a"
+  }
+}

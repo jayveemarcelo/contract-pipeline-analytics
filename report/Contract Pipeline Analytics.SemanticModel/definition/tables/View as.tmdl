@@ -1,0 +1,28 @@
+/// Which contract managers each viewer choice includes. This is a display choice, not security.
+table 'View as'
+
+	column 'View as'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: View as
+		sortByColumn: Order
+
+	column Order
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: Order
+
+	column ManagerKey
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: ManagerKey
+
+	partition 'View as' = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [#"View as" = text, Order = Int64.Type, ManagerKey = Int64.Type], {{"Leadership", 0, 0}, {"Leadership", 0, 1}, {"Leadership", 0, 2}, {"Leadership", 0, 3}, {"Leadership", 0, 4}, {"Leadership", 0, 5}, {"Leadership", 0, 6}, {"Leadership", 0, 7}, {"Leadership", 0, 8}, {"Leadership", 0, 9}, {"Leadership", 0, 10}, {"Avery M.", 1, 1}, {"Blake T.", 2, 2}, {"Casey R.", 3, 3}, {"Devon H.", 4, 4}, {"Ellis P.", 5, 5}, {"Harper S.", 6, 6}, {"Jordan K.", 7, 7}, {"Morgan L.", 8, 8}, {"Quinn B.", 9, 9}, {"Rowan D.", 10, 10}})
+				in
+				    Source

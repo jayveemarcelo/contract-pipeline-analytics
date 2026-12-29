@@ -1,0 +1,9 @@
+Open =
+VAR _E = [Period end]
+RETURN
+    CALCULATE (
+        COUNTROWS ( Request ),
+        REMOVEFILTERS ( 'Calendar' ),
+        KEEPFILTERS ( Request[Received date] <= _E ),
+        KEEPFILTERS ( ISBLANK ( Request[Closed date] ) || Request[Closed date] > _E )
+    )

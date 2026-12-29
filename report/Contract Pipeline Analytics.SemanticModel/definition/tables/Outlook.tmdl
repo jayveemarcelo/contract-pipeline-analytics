@@ -1,0 +1,17 @@
+/// Months from the data date, for the outlook chart.
+table Outlook
+
+	column 'Months ahead'
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: Months ahead
+
+	partition Outlook = m
+		mode: import
+		source =
+				let
+				    Source = Table.FromList(List.Numbers(0, 13), Splitter.SplitByNothing(), {"Months ahead"}),
+				    Typed = Table.TransformColumnTypes(Source, {{"Months ahead", Int64.Type}})
+				in
+				    Typed

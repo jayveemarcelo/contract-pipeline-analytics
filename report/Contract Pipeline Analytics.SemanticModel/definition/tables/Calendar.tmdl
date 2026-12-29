@@ -1,0 +1,46 @@
+/// Dimension. Dates for the year and month filters. Requests join on the day they were received.
+table Calendar
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: mmm d, yyyy
+		summarizeBy: none
+		sourceColumn: Date
+
+	column Year
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: Year
+
+	column Quarter
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Quarter
+
+	column Month
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Month
+		sortByColumn: 'Month number'
+
+	column 'Month number'
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: Month number
+
+	partition Calendar = m
+		mode: import
+		source =
+				let
+				    Days = List.Dates(#date(2024, 1, 1), 1096, #duration(1, 0, 0, 0)),
+				    Source = Table.FromList(Days, Splitter.SplitByNothing(), type table [Date = date]),
+				    AddYear = Table.AddColumn(Source, "Year", each Date.Year([Date]), Int64.Type),
+				    AddQuarter = Table.AddColumn(AddYear, "Quarter", each "Q" & Text.From(Date.QuarterOfYear([Date])), type text),
+				    AddMonth = Table.AddColumn(AddQuarter, "Month", each Date.ToText([Date], "MMM", "en-US"), type text),
+				    AddNumber = Table.AddColumn(AddMonth, "Month number", each Date.Month([Date]), Int64.Type)
+				in
+				    AddNumber

@@ -1,0 +1,25 @@
+/// Time of the last refresh, in Pacific time, and the last day the records cover.
+table Refresh
+
+	column 'Refreshed at'
+		dataType: dateTime
+		isHidden
+		formatString: General Date
+		summarizeBy: none
+		sourceColumn: Refreshed at
+
+	column 'Data through'
+		dataType: dateTime
+		isHidden
+		formatString: mmm d, yyyy
+		summarizeBy: none
+		sourceColumn: Data through
+
+	partition Refresh = m
+		mode: import
+		source =
+				// -8 is Pacific standard time. The service runs in UTC.
+				let
+				    Source = #table(type table [#"Refreshed at" = datetime, #"Data through" = date], {{DateTimeZone.RemoveZone(DateTimeZone.SwitchZone(DateTimeZone.UtcNow(), -8)), #date(2026, 12, 28)}})
+				in
+				    Source

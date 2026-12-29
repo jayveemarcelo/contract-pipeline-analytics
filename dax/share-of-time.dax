@@ -1,0 +1,15 @@
+Days spent =
+VAR _S = [Period start]
+VAR _E = [Period end]
+RETURN
+    CALCULATE (
+        SUM ( Step[Days] ),
+        REMOVEFILTERS ( 'Calendar' ),
+        KEEPFILTERS ( Step[Finished] >= _S && Step[Finished] <= _E )
+    )
+
+Share of time =
+DIVIDE ( [Days spent], CALCULATE ( [Days spent], REMOVEFILTERS ( 'Step list' ) ) )
+
+Time with suppliers =
+CALCULATE ( [Share of time], 'Step list'[Waiting on] = "Suppliers" )

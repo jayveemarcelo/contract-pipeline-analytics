@@ -1,0 +1,22 @@
+/// Dimension. Contract managers, plus one row for requests nobody has picked up yet.
+table 'Contract manager'
+
+	column ManagerKey
+		dataType: int64
+		isKey
+		isHidden
+		summarizeBy: none
+		sourceColumn: ManagerKey
+
+	column 'Contract manager'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Contract manager
+
+	partition 'Contract manager' = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [ManagerKey = Int64.Type, #"Contract manager" = text], {{0, "Not Assigned"}, {1, "Avery M."}, {2, "Blake T."}, {3, "Casey R."}, {4, "Devon H."}, {5, "Ellis P."}, {6, "Harper S."}, {7, "Jordan K."}, {8, "Morgan L."}, {9, "Quinn B."}, {10, "Rowan D."}})
+				in
+				    Source

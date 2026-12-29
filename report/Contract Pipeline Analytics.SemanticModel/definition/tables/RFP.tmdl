@@ -1,0 +1,76 @@
+/// Fact. One row per RFP, with its bidding dates and counts.
+table RFP
+
+	column RequestKey
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: RequestKey
+
+	column ManagerKey
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: ManagerKey
+
+	column 'RFP stage'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: RFP stage
+		sortByColumn: 'Stage order'
+
+	column 'Stage order'
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: Stage order
+
+	column 'Suppliers invited'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Suppliers invited
+
+	column 'Bids received'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Bids received
+
+	column 'Received date'
+		dataType: dateTime
+		isHidden
+		formatString: mmm d, yyyy
+		summarizeBy: none
+		sourceColumn: Received date
+
+	column 'Bids due'
+		dataType: dateTime
+		formatString: mmm d, yyyy
+		summarizeBy: none
+		sourceColumn: Bids due
+
+	column 'Award date'
+		dataType: dateTime
+		formatString: mmm d, yyyy
+		summarizeBy: none
+		sourceColumn: Award date
+
+	column 'Bidding closed'
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: Bidding closed
+
+	partition RFP = m
+		mode: import
+		source =
+				let
+				    Packed = Text.Combine({
+				        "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"
+				    }),
+				    File = Binary.Decompress(Binary.FromText(Packed, BinaryEncoding.Base64), Compression.Deflate),
+				    Rows = Csv.Document(File, [Delimiter = "#(tab)", Columns = 10, Encoding = 65001, QuoteStyle = QuoteStyle.None]),
+				    Headers = Table.PromoteHeaders(Rows, [PromoteAllScalars = true]),
+				    Blanks = Table.ReplaceValue(Headers, "", null, Replacer.ReplaceValue, {"RequestKey", "ManagerKey", "RFP stage", "Stage order", "Suppliers invited", "Bids received", "Received date", "Bids due", "Award date", "Bidding closed"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"RequestKey", Int64.Type}, {"ManagerKey", Int64.Type}, {"RFP stage", type text}, {"Stage order", Int64.Type}, {"Suppliers invited", Int64.Type}, {"Bids received", Int64.Type}, {"Received date", type date}, {"Bids due", type date}, {"Award date", type date}, {"Bidding closed", Int64.Type}}, "en-US")
+				in
+				    Typed

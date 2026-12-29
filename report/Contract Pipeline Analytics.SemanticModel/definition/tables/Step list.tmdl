@@ -1,0 +1,35 @@
+/// Dimension. The steps in order, and who each one waits on.
+table 'Step list'
+
+	column StepKey
+		dataType: int64
+		isKey
+		isHidden
+		summarizeBy: none
+		sourceColumn: StepKey
+
+	column Step
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Step
+		sortByColumn: StepKey
+
+	column 'Waiting on'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Waiting on
+
+	partition 'Step list' = m
+		mode: import
+		source =
+				let
+				    Packed = Text.Combine({
+				        "XY7LTgMxDEXXzlf4F8qjwJIBsWlRUbNgbSWe1CJKIseZav4eAVJBLO/j6F5v3Ha8gjdu8E5iUhLW4jawk/BR5xmeajGlYPhKhRKruwIfamOkEvFZaTaYRpfCvePhXFjdNRyGoVWcJIIfrWVh7e4GJonoQ1Up6T9zeynikWP+iv6gW9hzooxHXoTPP8LdgecwVGz9vvKmslBYL6a7hxcplPGxNa0LZdgzRdZ+kuYewEsqZEP5d+YT"
+				    }),
+				    File = Binary.Decompress(Binary.FromText(Packed, BinaryEncoding.Base64), Compression.Deflate),
+				    Rows = Csv.Document(File, [Delimiter = "#(tab)", Columns = 3, Encoding = 65001, QuoteStyle = QuoteStyle.None]),
+				    Headers = Table.PromoteHeaders(Rows, [PromoteAllScalars = true]),
+				    Blanks = Table.ReplaceValue(Headers, "", null, Replacer.ReplaceValue, {"StepKey", "Step", "Waiting on"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"StepKey", Int64.Type}, {"Step", type text}, {"Waiting on", type text}}, "en-US")
+				in
+				    Typed

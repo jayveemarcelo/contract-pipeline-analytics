@@ -1,0 +1,23 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	discourageImplicitMeasures
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+ref table 'Age group'
+ref table Calendar
+ref table Comment
+ref table 'Contract manager'
+ref table 'Demand plan'
+ref table 'Extra plan'
+ref table 'Key measures'
+ref table Outlook
+ref table RFP
+ref table Refresh
+ref table 'Request details'
+ref table Request
+ref table 'Step list'
+ref table Step
+ref table 'View as'
