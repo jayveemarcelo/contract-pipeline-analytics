@@ -86,3 +86,7 @@ python data/run.py
 - 2026 runs through December 28 and is compared with the same days in 2025.
 - Past needed date compares a request with the date the business asked for. It isn't a service target.
 - The Backlog page is arithmetic from the last six full months. It isn't a forecast.
+
+## Rights
+
+© 2026 Jayvee Marcelo. All rights reserved. You're welcome to download the files and look through them. Please ask me before you reuse or republish them.
